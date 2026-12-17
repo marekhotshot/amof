@@ -113,6 +113,9 @@ class PublicDocsProjectionTests(unittest.TestCase):
                 ],
             )
             index = (out / "index.html").read_text(encoding="utf-8")
+            for filename in ("cli.html", "releases.html", "install.html"):
+                page = (out / filename).read_text(encoding="utf-8")
+                self.assertRegex(page, r"(?s)<!--email_off--><pre><code[^>]*>[^<]*amof[.]git@v4[.]0[.]0[^<]*</code></pre><!--/email_off-->")
             self.assertIn("AMOF Runtime Authority", index)
             self.assertIn("AMOF Runtime Authority 4.0", index)
             self.assertIn("AMOF Runtime Authority — Governed AI Execution", index)

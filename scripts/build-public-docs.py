@@ -243,7 +243,12 @@ def render_markdown(md: str) -> str:
             if i < len(lines):
                 i += 1
             cls = f' class="language-{lang}"' if lang else ""
-            parts.append(f"<pre><code{cls}>{html.escape(chr(10).join(buf))}</code></pre>")
+            code = html.escape(chr(10).join(buf))
+            block = f"<pre><code{cls}>{code}</code></pre>"
+            # Pages can mistake a Git revision in a pipx URL for an email address.
+            if ".git@" in code:
+                block = f"<!--email_off-->{block}<!--/email_off-->"
+            parts.append(block)
             continue
 
         if re.match(r"^\|", line) and i + 1 < len(lines) and re.match(r"^\|\s*-+", lines[i + 1]):

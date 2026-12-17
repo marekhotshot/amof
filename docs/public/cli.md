@@ -1,8 +1,6 @@
 # Public CLI
 
-First-run commands for AMOF Runtime Authority 4.0. Maintainer mutation commands
-are not part of the quickstart. The pipx command requires the published
-`v4.0.0` tag; before publication, use a verified source checkout instead.
+Install AMOF 4.0.0 and verify the bundled proofs from any directory.
 
 ```bash
 pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
