@@ -342,7 +342,7 @@ def page_html(title: str, body: str, current: str) -> str:
       <img src="./amof-logo.svg" width="32" height="34" alt="">
       <span class="brand-lockup">
         <span class="brand-name">AMOF Runtime Authority</span>
-        <span class="brand-version">3.5</span>
+        <span class="brand-version">4.0</span>
       </span>
     </a>
     <nav aria-label="Docs">
@@ -408,7 +408,7 @@ def first_heading(md: str) -> str:
         match = HEADING_RE.match(line)
         if match:
             return match.group(2).strip()
-    return "AMOF Runtime Authority 3.5"
+    return "AMOF Runtime Authority 4.0"
 
 
 def iter_html_hrefs(html_text: str) -> list[str]:

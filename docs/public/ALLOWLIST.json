@@ -15,13 +15,13 @@
     "docs/runtime-authority.md",
     "docs/proofs/INDEX.md",
     "docs/runbooks/install.md",
-    "docs/releases/amof-3.5.0.md"
+    "docs/releases/amof-4.0.0.md"
   ],
   "projection_map": {
     "docs/runtime-authority.md": "docs/public/runtime-authority.md",
     "docs/architecture/public-private-boundary.md": "docs/public/architecture.md",
     "docs/proofs/INDEX.md": "docs/public/evidence.md",
     "docs/runbooks/install.md": "docs/public/install.md",
-    "docs/releases/amof-3.5.0.md": "docs/public/releases.md"
+    "docs/releases/amof-4.0.0.md": "docs/public/releases.md"
   }
 }

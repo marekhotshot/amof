@@ -56,4 +56,4 @@ python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
 
 Canonical detail: [Runtime Authority](runtime-authority.md) ·
 [Evidence](evidence.md) ·
-[docs/INDEX.md](https://github.com/marekhotshot/amof/blob/v3.5.0/docs/INDEX.md)
+[docs/INDEX.md](https://github.com/marekhotshot/amof/blob/v4.0.0/docs/INDEX.md)

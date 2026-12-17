@@ -86,7 +86,7 @@ class PublicDocsProjectionTests(unittest.TestCase):
 
     def test_brand_and_non_claims_present(self) -> None:
         index = (PUBLIC_DIR / "index.md").read_text(encoding="utf-8")
-        self.assertIn("AMOF Runtime Authority 3.5", index)
+        self.assertIn("AMOF Runtime Authority 4.0", index)
         self.assertIn("Not a published Trust Model", index)
         self.assertIn("LOCAL REFERENCE", (PUBLIC_DIR / "in-practice.md").read_text(encoding="utf-8"))
 
@@ -114,7 +114,7 @@ class PublicDocsProjectionTests(unittest.TestCase):
             )
             index = (out / "index.html").read_text(encoding="utf-8")
             self.assertIn("AMOF Runtime Authority", index)
-            self.assertIn("3.5", index)
+            self.assertIn("AMOF Runtime Authority 4.0", index)
             self.assertIn("AMOF Runtime Authority — Governed AI Execution", index)
             self.assertIn('aria-label="AMOF Runtime Authority home"', index)
             self.assertNotIn("docs/historical/", index)
@@ -138,7 +138,7 @@ class PublicDocsProjectionTests(unittest.TestCase):
         )
         self.assertEqual(routes["docs/proofs/INDEX.md"], "evidence.html")
         self.assertEqual(routes["docs/runbooks/install.md"], "install.html")
-        self.assertEqual(routes["docs/releases/amof-3.5.0.md"], "releases.html")
+        self.assertEqual(routes["docs/releases/amof-4.0.0.md"], "releases.html")
         self.assertEqual(routes["docs/public/runtime-authority.md"], "runtime-authority.html")
 
     def test_project_href_public_md_to_html(self) -> None:
@@ -202,7 +202,7 @@ class PublicDocsProjectionTests(unittest.TestCase):
 
     def test_project_href_external_unchanged(self) -> None:
         routes = builder.projection_link_map(ROOT, self.allowlist)
-        github = "https://github.com/marekhotshot/amof/blob/v3.5.0/docs/INDEX.md"
+        github = "https://github.com/marekhotshot/amof/blob/v4.0.0/docs/INDEX.md"
         self.assertEqual(
             builder.project_href(github, "docs/public/index.md", routes),
             github,
@@ -212,7 +212,7 @@ class PublicDocsProjectionTests(unittest.TestCase):
             "https://amof.dev",
         )
         explicit = (
-            "https://github.com/marekhotshot/amof/blob/v3.5.0/"
+            "https://github.com/marekhotshot/amof/blob/v4.0.0/"
             "docs/architecture/public-private-boundary.md"
         )
         self.assertEqual(
@@ -235,7 +235,7 @@ class PublicDocsProjectionTests(unittest.TestCase):
         self.assertNotEqual(href, "write-scope-authority.html")
         nested = builder.project_href(
             "../INDEX.md",
-            "docs/releases/amof-3.5.0.md",
+            "docs/releases/amof-4.0.0.md",
             routes,
         )
         self.assertEqual(

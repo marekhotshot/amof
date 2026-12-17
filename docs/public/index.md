@@ -1,9 +1,9 @@
-# AMOF Runtime Authority 3.5
+# AMOF Runtime Authority 4.0
 
 This site is a curated projection of public AMOF on GitHub. It is not a
 mirror of the whole `docs/` tree. Git remains source of truth.
 
-Current release: **v3.5.0**.
+Current release: **v4.0.0**.
 
 ## Start
 
@@ -29,11 +29,11 @@ python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
 | [Evidence](evidence.md) | Public promotion proofs |
 | [CLI](cli.md) | Public first-run commands |
 | [Install](install.md) | Supported install paths |
-| [Releases](releases.md) | v3.5.0 notes |
+| [Releases](releases.md) | v4.0.0 notes |
 
 Engineering process, ADRs, historical roadmaps, Remote IAL narratives, and
 the unpublished Trust Model draft are **not** on this site. The full
-repository map is [`docs/INDEX.md`](https://github.com/marekhotshot/amof/blob/v3.5.0/docs/INDEX.md).
+repository map is [`docs/INDEX.md`](https://github.com/marekhotshot/amof/blob/v4.0.0/docs/INDEX.md).
 
 ## Non-claims
 

@@ -9,7 +9,7 @@ on:
       - docs/runtime-authority.md
       - docs/proofs/INDEX.md
       - docs/runbooks/install.md
-      - docs/releases/amof-3.5.0.md
+      - docs/releases/amof-4.0.0.md
       - docs/assets/amof-logo.svg
       - scripts/build-public-docs.py
       - .github/workflows/public-docs.yml
@@ -24,8 +24,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build allowlisted public docs
         run: python3 scripts/build-public-docs.py --out dist/public-docs
+      - name: Check Pages configuration
+        id: pages
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Pages credentials unavailable. Only the documentation build was verified."
+          fi
       - name: Deploy to Cloudflare Pages
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        if: steps.pages.outputs.enabled == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
