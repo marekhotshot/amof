@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "version": "4.0.0",
+  "tag": "v4.0.0",
+  "previous_tag": "v3.5.0",
+  "timestamp": "2026-12-17T14:02:50Z",
+  "action": "bump",
+  "bump_part": "major",
+  "stage": null,
+  "stage_num": null,
+  "files_updated": [
+    "pyproject.toml",
+    "scripts/amof/__init__.py",
+    "scripts/amof/orchestrator/__init__.py",
+    "README.md",
+    "CHANGELOG.md",
+    "docs/releases/INDEX.md",
+    "docs/releases/amof-4.0.0.md",
+    "releases/v4.0.0.json"
+  ],
+  "status": "release",
+  "notes": "The annotated v4.0.0 tag identifies the release commit. The CLI includes bundled public proofs."
+}

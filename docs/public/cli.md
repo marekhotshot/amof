@@ -1,10 +1,11 @@
 # Public CLI
 
-First-run commands for AMOF Runtime Authority 3.5. Maintainer mutation commands are not
-quickstart.
+First-run commands for AMOF Runtime Authority 4.0. Maintainer mutation commands
+are not part of the quickstart. The pipx command requires the published
+`v4.0.0` tag; before publication, use a verified source checkout instead.
 
 ```bash
-pipx install "git+https://github.com/marekhotshot/amof.git@v3.5.0"
+pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 amof --version
 amof check
 amof doctor
@@ -40,4 +41,4 @@ From a source checkout, `python3 scripts/amof.py` is the same CLI.
 
 Hidden or maintainer commands such as `promote-main` are not public
 publishing commands. Full taxonomy lives in the repository:
-[docs/operations/public-surface-taxonomy.md](https://github.com/marekhotshot/amof/blob/v3.5.0/docs/operations/public-surface-taxonomy.md).
+[docs/operations/public-surface-taxonomy.md](../operations/public-surface-taxonomy.md).

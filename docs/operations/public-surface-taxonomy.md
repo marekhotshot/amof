@@ -1,7 +1,6 @@
 # Public Surface Taxonomy
 
-Status: public v3.5.0 Runtime Authority taxonomy
-Date: 2026-09-17
+Applies to the AMOF 4.0 source line.
 
 AMOF keeps more code than the first-run public path because the repo also
 contains source-checkout utilities, advanced evidence tooling, optional provider
@@ -41,10 +40,11 @@ These commands belong in the public quickstart and default first-run help:
 - `amof update`
 - `amof uninstall`
 
-The public install path is:
+This public install path requires the published `v4.0.0` tag. Before
+publication, use a verified source checkout instead.
 
 ```bash
-pipx install "git+https://github.com/marekhotshot/amof.git@v3.5.0"
+pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 ```
 
 After pipx install, the public command is the `amof` shim. System `python -m

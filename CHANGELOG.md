@@ -6,6 +6,13 @@ AMOF uses a clean public lineage starting with `v2.0.1`. Earlier prototype, priv
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-17
+
+- Bundle the public proof records with the CLI so `amof proof list` and
+  `amof proof show` work without the source checkout.
+- Exercise a pinned public proof in the standalone artifact smoke test.
+- See the [release notes](docs/releases/amof-4.0.0.md) for the delivery scope.
+
 ## [3.5.0] - 2026-09-17
 
 Runtime Authority becomes executable and independently verifiable.

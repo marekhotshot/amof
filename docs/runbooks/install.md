@@ -86,18 +86,21 @@ end-user installs do not pull in pytest.
 
 Use this path if you prefer an isolated user install:
 
+The command below requires the published `v4.0.0` tag. Until it is
+published, use the latest published tag or the source-checkout path.
+
 ```bash
-pipx install "git+https://github.com/marekhotshot/amof.git@v3.5.0"
+pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 amof --version
 ```
 
-Expected version (after the `v3.5.0` tag exists):
+Expected version (after the `v4.0.0` tag is published):
 
 ```text
-AMOF v3.5.0
+AMOF v4.0.0
 ```
 
-`v3.5.0` packages Write-Scope Authority, Kubernetes Capability Authority,
+`v4.0.0` retains Write-Scope Authority, Kubernetes Capability Authority,
 `amof demo`, and `amof proof`. Until the tag exists, verify a source checkout
 with `amof --version` instead of the pipx pin.
 

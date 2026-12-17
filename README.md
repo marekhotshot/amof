@@ -2,7 +2,7 @@
   <img src="docs/assets/amof-logo.svg" alt="AMOF Runtime Authority logo" width="140" />
 </p>
 
-<h1 align="center">AMOF Runtime Authority 3.5</h1>
+<h1 align="center">AMOF Runtime Authority 4.0</h1>
 
 <p align="center"><strong>Governed execution for AI workers.</strong></p>
 
@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache-2.0 license" /></a>
-  <img src="https://img.shields.io/badge/release-v3.5.0-0A7FFF.svg" alt="release v3.5.0" />
+  <img src="https://img.shields.io/badge/source-v4.0.0-0A7FFF.svg" alt="source version 4.0.0" />
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+" />
 </p>
 
@@ -27,10 +27,11 @@ enforcement, execution, verification, and receipts. Current public capability
 kinds are `git.write` (Write-Scope), `kubernetes.read` / `kubernetes.mutate`,
 and `reference.action` (local reference fixtures used by `amof demo`).
 
-The current public release is **v3.5.0**. It adds Kubernetes Capability
-Authority, `amof demo`, and portable public proofs on top of the v3.4.0
-Write-Scope line. Trust verify/export is local. Acceptance is honest:
-`completed` with required checks not run is `UNVERIFIED`, never `PASS`.
+This source line is **AMOF 4.0.0**. The CLI bundles its public proof records
+for installed and standalone use. Inspect the release notes for scope and use a
+published tag for a reproducible install. Trust verify/export is local.
+Acceptance is honest: `completed` with required checks not run is
+`UNVERIFIED`, never `PASS`.
 
 Public docs: [docs.amof.dev](https://docs.amof.dev) (curated). Repository map:
 [`docs/INDEX.md`](docs/INDEX.md).
@@ -414,10 +415,11 @@ an explicit checkout-local virtualenv.
 
 ### Optional pipx path
 
-Use this if you prefer an isolated user install:
+After `v4.0.0` is published, use this for an isolated user install. Until then,
+use the latest published tag or the checkout path above.
 
 ```bash
-pipx install "git+https://github.com/marekhotshot/amof.git@v3.5.0"
+pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 ```
 
 This installs the `amof` CLI from the public GitHub tag into a pipx-managed
@@ -443,10 +445,10 @@ amof update --check
 amof update
 ```
 
-To target a specific public release:
+After `v4.0.0` is published, target it explicitly with:
 
 ```bash
-amof update --version v3.5.0
+amof update --version v4.0.0
 ```
 
 `amof update` uses `pipx install --force` for pipx-managed installs, so pipx
@@ -523,10 +525,11 @@ execution.
 ## Adopt A Repo For Agent Planning
 
 Use this path when you want AMOF to remember an existing Git repository without
-manually creating an ecosystem manifest or passing `-e` on every agent command:
+manually creating an ecosystem manifest or passing `-e` on every agent command.
+The install command below requires the published `v4.0.0` tag:
 
 ```bash
-pipx install "git+https://github.com/marekhotshot/amof.git@v3.5.0"
+pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 cd /path/to/my-repo
 git init  # only needed if this is not already a Git repo
 amof init --adopt .
@@ -712,13 +715,13 @@ Current public docs path: [`docs/INDEX.md`](docs/INDEX.md).
 
 ## Release State
 
-- Latest release notes: `docs/releases/amof-3.5.0.md`. Verify the installed
-  version with `amof --version`.
-- Product version in this tree is `3.5.0`. A `v3.5.0` git tag is applied only
-  after promote-main of this candidate, and only to the synthetic SHA that
-  lands on `main`. Until that tag exists, pipx `@v3.5.0` will not resolve.
-- `CHANGELOG.md` `[Unreleased]` is empty; shipped work since `v3.4.0` is
-  accounted under `[3.5.0]`.
+- This tree contains AMOF `4.0.0`. See [the 4.0.0 release notes](docs/releases/amof-4.0.0.md)
+  and check the installed version with `amof --version`.
+- The source version does not mean the release is already published. Use
+  `v4.0.0` for Git-tag installation only after that tag is published on GitHub.
+  The release tag points to the verified commit on `main` after governed
+  promotion, not the pre-promotion candidate.
+- See [the changelog](CHANGELOG.md) for version-by-version changes.
 - Previous public notes remain under `docs/releases/`.
 - `v3.2.0` remains as an earlier public release in this line.
 - `v3.0.0` remains as a historical broken escaped tag and is not rewritten.

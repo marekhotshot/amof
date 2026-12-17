@@ -657,7 +657,8 @@ def cmd_release_log() -> int:
 
     for r in records[:30]:
         tag = r.get("tag", "?")
-        ts = r.get("timestamp", "")[:10]
+        timestamp = r.get("timestamp")
+        ts = timestamp[:10] if isinstance(timestamp, str) else ""
         action = r.get("action", "?")
         stage = r.get("stage")
         if action == "promote" and stage:
@@ -670,7 +671,14 @@ def cmd_release_log() -> int:
             action = f"bump {part}{pre}"
         commits = r.get("commits_since_previous", 0)
         origin = r.get("origin", "?")
-        print(f"  {tag:<24} {ts:<12} {action:<20} {commits:>7}  {origin}")
+        # Older dated prep records retained this status after their tags shipped.
+        # The local log does not verify whether a GitHub tag was published.
+        publication = (
+            "  [unpublished candidate]"
+            if not ts and r.get("status") == "candidate_unpublished"
+            else ""
+        )
+        print(f"  {tag:<24} {ts:<12} {action:<20} {commits:>7}  {origin}{publication}")
 
     print()
     return 0

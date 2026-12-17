@@ -1,6 +1,6 @@
 # AMOF Happy Path: Adopt a Repo and Run an Agent Plan
 
-Status: public v3.5.0 runbook
+Applies to the AMOF 4.0 source line.
 
 The shortest public proof does not need adoption or a provider:
 
@@ -31,10 +31,11 @@ keys into terminal transcripts, bug reports, or public docs.
 
 ## Install AMOF
 
-Install the public v3.5.0 release (after the tag exists):
+For a pipx install, wait until the `v4.0.0` tag is published. Until then,
+use a verified source checkout and its virtualenv.
 
 ```bash
-pipx install "git+https://github.com/marekhotshot/amof.git@v3.5.0"
+pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 ```
 
 Verify the CLI through the pipx-installed shim:
@@ -48,7 +49,7 @@ pipx runpip amof show amof
 Expected version:
 
 ```text
-AMOF v3.5.0
+AMOF v4.0.0
 ```
 
 System `python -m amof` is not the public pipx contract. For source checkouts,
@@ -95,7 +96,7 @@ git status --short
 
 Expected: no output.
 
-AMOF v3.5.0 also resolves the adopted ecosystem through `amof context`; dotted
+AMOF also resolves the adopted ecosystem through `amof context`; dotted
 repo names such as `hotshot.sk` are covered by the public dogfood fix.
 
 ## Configure A Provider Profile
@@ -143,7 +144,7 @@ Expected after activating the OpenRouter profile without exporting a key:
 ```
 
 The exact provider message depends on the provider you activate or select. The
-important v3.5.0 behavior is that the command reaches provider validation and
+important behavior is that the command reaches provider validation and
 does not fail with:
 
 ```text

@@ -5,10 +5,11 @@ Date: 2026-05-17
 
 This runbook is for maintainers and contributors who need to validate AMOF from
 a clean source checkout. Public end users should normally install the released
-CLI with pipx:
+CLI with pipx. This command requires the published `v4.0.0` tag; before
+publication, use the source-checkout steps below with a verified revision.
 
 ```bash
-pipx install "git+https://github.com/marekhotshot/amof.git@v3.5.0"
+pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 ```
 
 ## Goal

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amof"
-version = "3.5.0"
+version = "4.0.0"
 description = "Agentic Operations Fabric"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
@@ -50,6 +50,8 @@ amof = [
     "contracts/examples/*.json",
     "contracts/examples/*.md",
     "examples/write-scope/*.json",
+    "proofs/AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001.json",
+    "proofs/AMOF-K8S-LIVE-EXECUTION-GATE-001.json",
 ]
 
 [tool.setuptools.packages.find]
