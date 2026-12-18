@@ -729,8 +729,12 @@ class NativeAgentTools:
                 raise AmofNativeBackendError("workspace and exact-code profiles cannot be combined")
             try:
                 paths = json.loads(code_scope)
-                if not isinstance(paths, list) or not 2 <= len(paths) <= 8:
-                    raise ValueError("expected 2-8 exact paths")
+                if (not isinstance(paths, list) or not 1 <= len(paths) <= 8
+                        or not all(isinstance(path, str) for path in paths)
+                        or (len(paths) == 1 and (
+                            not paths[0].endswith(".py") or Path(paths[0]).name.startswith("test_")
+                            or paths[0].endswith("_test.py")))):
+                    raise ValueError("expected one Python source or 2-8 exact paths")
                 normalized_paths = frozenset(enforcer._normalize_relative(path) for path in paths)
                 grant_paths = frozenset(path.relative_to(self.repo_root).as_posix()
                                         for path in enforcer.grant_roots)

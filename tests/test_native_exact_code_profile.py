@@ -23,6 +23,38 @@ class ExactCodeProfileTests(unittest.TestCase):
         )
         return amof_native.NativeAgentTools(enforcer)
 
+    def test_single_source_grant_keeps_tests_outside_the_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app.py").write_text("value = 1\n")
+            (root / "test_app.py").write_text("import app\n")
+            paths = ["app.py"]
+            with patch.dict(os.environ, {"AMOF_NATIVE_EXACT_CODE_SCOPE_JSON": json.dumps(paths)}):
+                tools = self._tools(root, paths)
+                self.assertIn("FILE_SHA256:", tools.read_file("app.py"))
+                with self.assertRaisesRegex(amof_native.AmofNativeBackendError, "requires replace_text"):
+                    tools.write_file("app.py", "unreviewed")
+                with self.assertRaises(amof_native.AmofNativeBackendError):
+                    tools.read_file("test_app.py")
+                with self.assertRaises(amof_native.AmofNativeBackendError):
+                    tools.enforcer.resolve_write_path("test_app.py")
+                with self.assertRaises(amof_native.AmofNativeBackendError):
+                    self._tools(root, ["other.py"])
+            for scope in ([], ["src"], ["docs/note.md"]):
+                with patch.dict(os.environ, {"AMOF_NATIVE_EXACT_CODE_SCOPE_JSON": json.dumps(scope)}):
+                    with self.assertRaises(amof_native.AmofNativeBackendError):
+                        self._tools(root, scope)
+
+    def test_single_code_profile_rejects_test_files_even_if_granted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("test_slug.py", "slug_test.py", "tests/test_slug.py"):
+                (root / name).parent.mkdir(exist_ok=True)
+                (root / name).write_text("import unittest\n")
+                with patch.dict(os.environ, {"AMOF_NATIVE_EXACT_CODE_SCOPE_JSON": json.dumps([name])}):
+                    with self.assertRaises(amof_native.AmofNativeBackendError):
+                        self._tools(root, [name])
+
     def test_exact_grant_exposes_only_named_reads_and_governed_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
