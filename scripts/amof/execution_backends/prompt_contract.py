@@ -41,6 +41,7 @@ def _build_prompt(
     proposal_replan: bool = False,
     agent_label: str = "Hermes",
     backend_name: str = "hermes_opensandbox",
+    native_python_source: str | None = None,
 ) -> str:
     proposal_requested = (
         _goal_requests_write_scope_proposal(goal) and not selection.writable_roots
@@ -51,9 +52,11 @@ def _build_prompt(
         f"AMOF runner_id: {selection.runner_id}",
         f"AMOF backend: {backend_name}",
         f"Workspace root: {workspace}",
-        f"Approved capabilities: {', '.join(selection.capabilities)}",
+        (f"Available tools: read_file and replace_text for {native_python_source} only."
+         if native_python_source else f"Approved capabilities: {', '.join(selection.capabilities)}"),
         "Denied: Kubernetes mutation, deployment, secrets, unrestricted network, push, promotion, tags, releases.",
-        "Tool paths must be repository-relative (example: 00-amof/README.md or README.md).",
+        (f"Use the exact repository-relative path {native_python_source}."
+         if native_python_source else "Tool paths must be repository-relative (example: 00-amof/README.md or README.md)."),
         "Do not pass absolute sandbox or host paths to tools; they are rejected.",
     ]
     if len(prompt_targets) > 1:
@@ -82,11 +85,12 @@ def _build_prompt(
             "- AMOF runtime envelope: handoff ID, run ID, Studio Session ID, runner/backend, provider/model/transport, fallback, capabilities, changed paths, status, stop reason, and evidence paths are supplied by AMOF outside your answer.",
             "Do not search the repository for AMOF runtime-envelope field names such as runner_id, backend, transport, studio_session_id, result_path, runtime_log_path, or event_log_path.",
             "If asked for AMOF runtime-envelope fields, state that AMOF will provide them in the runtime envelope; do not treat absent metadata files as blockers.",
-            "Use explicit commands when the mission asks for command-derived repository facts, and include command exit codes in your task findings.",
+            ("The parent runs the checks independently. Do not execute commands or claim test or verification results."
+             if native_python_source else "Use explicit commands when the mission asks for command-derived repository facts, and include command exit codes in your task findings."),
         ]
     )
     if selection.writable_roots:
-        roots = ", ".join(selection.writable_roots)
+        roots = native_python_source or ", ".join(selection.writable_roots)
         lines.append(f"Writable roots: {roots}")
         lines.append("Modify files only inside the listed writable roots. Do not commit, push, promote, deploy, tag, or release.")
     else:
@@ -201,6 +205,14 @@ def _build_prompt(
                 "CONTRACT RETRY: your previous answer omitted the required JSON block or its fields were invalid (for example an empty allowed_roots array). "
                 "Re-run the inspection conclusion and emit the JSON block again with every required field populated and allowed_roots listing the exact repository-relative paths your evidence justifies."
             )
+    elif native_python_source:
+        lines.extend([
+            "",
+            "CURRENT PHASE OVERRIDE — SINGLE EXISTING PYTHON SOURCE:",
+            f"Only read and edit {native_python_source}. Use replace_text with the current FILE_SHA256.",
+            "When the edit is complete, summarize your change in the final text response and stop.",
+            "Do not create any file, report, documentation or verification receipt. The parent owns validation.",
+        ])
     elif selection.writable_roots:
         lines.extend(
             [

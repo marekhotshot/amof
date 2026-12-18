@@ -6,6 +6,7 @@ contracts and runtime helpers are shared without importing another adapter.
 
 from __future__ import annotations
 
+from copy import deepcopy
 import fnmatch
 import hashlib
 import json
@@ -672,12 +673,13 @@ class _GrantEnforcer:
 
 
 class NativeAgentTools:
-    def __init__(self, enforcer: _GrantEnforcer) -> None:
+    def __init__(self, enforcer: _GrantEnforcer, *, selection: AmofNativeBackendSelection | None = None) -> None:
         self.enforcer = enforcer
         self.repo_root = enforcer.repo_roots[0]
         self.write_receipts: list[dict[str, Any]] = []
         self.exact_document_path: str | None = None
         self.exact_code_paths: frozenset[str] = frozenset()
+        self.single_python_source: str | None = None
         self.workspace_directory: str | None = None
         self.external_egress_paths: frozenset[str] | None = None
         self.external_mount_roots: tuple[str, ...] | None = None
@@ -743,6 +745,17 @@ class NativeAgentTools:
             except (ValueError, TypeError, json.JSONDecodeError) as exc:
                 raise AmofNativeBackendError("exact-code profile requires matching exact-file grants") from exc
             self.exact_code_paths = normalized_paths
+            # This is a restriction on an existing, parent-governed grant. Neither
+            # mission text nor a filename alone can opt a runner into this mode.
+            if (len(normalized_paths) == 1 and selection is not None
+                    and selection.runner_id == "amof-native-ticket-write"
+                    and "bounded_write" in selection.capabilities and enforcer.writable
+                    and os.environ.get("AMOF_NATIVE_GOVERNED_WRITE") == "1"):
+                source = next(iter(normalized_paths))
+                target = enforcer.resolve_write_path(source)
+                if (selection.writable_roots_relative == [source] and target.is_file()
+                        and target == self.repo_root / source):
+                    self.single_python_source = source
 
     def _workspace_path_allowed(self, path: str, *, for_write: bool = False) -> bool:
         if not self.workspace_directory:
@@ -1594,6 +1607,13 @@ def _run_model_loop(
         tool_specs = [spec for spec in tool_specs if spec["function"]["name"] == "write_file"]
     if getattr(tools, "exact_code_paths", None):
         tool_specs = [spec for spec in tool_specs if spec["function"]["name"] in {"read_file", "write_file", "replace_text"}]
+    source = getattr(tools, "single_python_source", None) if writable else None
+    outcome_hash = None
+    if source:
+        tool_specs = [deepcopy(spec) for spec in tool_specs
+                      if spec["function"]["name"] in {"read_file", "replace_text"}]
+        for spec in tool_specs:
+            spec["function"]["parameters"]["properties"]["path"]["enum"] = [source]
     if getattr(tools, "workspace_directory", None):
         tool_specs = [spec for spec in tool_specs if spec["function"]["name"] in
                       {"read_file", "list_dir", "write_file", "replace_text"}]
@@ -1801,6 +1821,16 @@ def _run_model_loop(
                 "reason": continuation.group(3).strip()[:200],
             }
         tool_calls = message.get("tool_calls")
+        if source and (
+            not isinstance(choices[0], dict) or message.get("refusal")
+            or choices[0].get("finish_reason") in ("length", "content_filter")
+            or (not tool_calls and choices[0].get("finish_reason") == "tool_calls")
+            or (tool_calls is not None and (
+                not isinstance(tool_calls, list) or any(not isinstance(call, dict) for call in tool_calls)
+            ))
+        ):
+            _publish_budget("exact_python_incomplete_response")
+            return "failed", "exact_python_incomplete_response", "\n".join(findings)
         if budget_state.synthesis_required and isinstance(tool_calls, list) and tool_calls:
             stop = _loop_budget.STOP_SYNTHESIS_NOT_COMPLETED
             _append_event(
@@ -1825,7 +1855,11 @@ def _run_model_loop(
                 if not isinstance(arguments, dict):
                     arguments = {}
                 tool_error: str | None = None
+                forbidden = bool(source and (arguments.get("path") != source or
+                    name not in {spec["function"]["name"] for spec in active_tools}))
                 try:
+                    if forbidden:
+                        raise AmofNativeBackendError("single-source tool or path outside exact Python grant")
                     if write_or_checkpoint_turn and name not in {"write_file", "replace_text"}:
                         raise AmofNativeBackendError("workspace read-stall turn requires a write or checkpoint")
                     if first_write_path and turn_number == 1 and (
@@ -1838,10 +1872,14 @@ def _run_model_loop(
                     ):
                         raise AmofNativeBackendError("first-edit turn is limited to the declared file and hash")
                     output = tools.dispatch_tool(name, arguments)
+                    if source and name == "replace_text":
+                        # dispatch_tool already requires a COMPLETED parent receipt and a valid hash.
+                        outcome_hash = tools.write_receipts[-1]["actual_sha256"]
+                        if outcome_hash == arguments.get("expected_file_sha256"):
+                            raise AmofNativeBackendError("parent returned an unchanged Python source hash")
                 except AmofNativeBackendError as exc:
-                    # Path/grant tool mistakes must not abort the whole run.
-                    # Return a structured error to the model and continue;
-                    # never coerce missing/empty paths into repository-root scope.
+                    # Record the error before failing a restricted edit or returning
+                    # a recoverable tool error to the generic loop.
                     tool_error = str(exc)
                     output = f"ERROR: {exc}"
                     findings.append(output)
@@ -1872,6 +1910,9 @@ def _run_model_loop(
                         grant_paths_digest=_grant_tree_digest(tools),
                         evidence_keys=budget_state.observed_evidence_keys,
                     )
+                    if source and (forbidden or name == "replace_text"):
+                        _publish_budget("exact_python_tool_failed")
+                        return "failed", "exact_python_tool_failed", "\n".join(findings)
                     continue
                 findings.append(output)
                 acc["tool_calls"] = int(acc.get("tool_calls") or 0) + 1
@@ -1896,11 +1937,18 @@ def _run_model_loop(
                     model_turn_id=model_turn_id,
                     attempt_id=attempt_id,
                 )
+                model_output = output
+                if source and name == "replace_text":
+                    model_output += (
+                        "\nThe parent confirmed the source edit. If the requested change is complete, "
+                        "answer in final text now and stop. Do not write reports, documentation, tests or "
+                        "verification results. Only the parent validates the change."
+                    )
                 messages.append(
                     {
                         "role": "tool",
                         "tool_call_id": str(call.get("id") or ""),
-                        "content": output,
+                        "content": model_output,
                     }
                 )
                 _loop_budget.observe_tool_result(
@@ -2021,6 +2069,9 @@ def _run_model_loop(
             )
             _publish_budget(stop)
             return "failed", stop, "\n".join(findings)
+        if source and (not outcome_hash or not content or not isinstance(message.get("content"), str)):
+            _publish_budget("exact_python_incomplete")
+            return "failed", "exact_python_incomplete", content or "\n".join(findings)
         if content:
             findings.append(content)
         # Prose-only / final answer: observe that a turn produced no tool evidence.
@@ -2230,7 +2281,7 @@ def run(
         grant_roots_resolved=grant_paths,
         writable=bool(selection.writable_roots_relative),
     )
-    tools = NativeAgentTools(enforcer)
+    tools = NativeAgentTools(enforcer, selection=selection if transport != "scripted" else None)
 
     deadline: float | None = None
     if selection.timeout_seconds is not None:
@@ -2255,6 +2306,7 @@ def run(
         manifest,
         agent_label=AGENT_LABEL,
         backend_name=BACKEND_TYPE,
+        native_python_source=tools.single_python_source,
     )
     assembly_ctx = {
         "run_dir": run_dir,
@@ -2356,6 +2408,10 @@ def run(
             preexisting_changed_paths, _changed_paths(workspace)
         )
         outside = _changed_paths_outside_grants(changed, selection, workspace)
+        if tools.single_python_source and status == "completed" and not changed:
+            status, stop_reason, exit_code = "failed", "exact_python_no_diff", 1
+            _append_event(event_log_path, stop_reason)
+            break
         if outside and status == "completed":
             status = "failed"
             stop_reason = "write_outside_grant"
