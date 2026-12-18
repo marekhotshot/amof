@@ -346,6 +346,7 @@ def verify_external_anchor(
     signature_digest: str,
     public_key_id: str,
     trust_snapshot_digest: str,
+    expect_log_key_id: str | None = None,
 ) -> dict[str, Any]:
     if receipt.get("schema") != EXTERNAL_ANCHOR_SCHEMA:
         raise TrustIntegrityError(
@@ -414,6 +415,11 @@ def verify_external_anchor(
     log_key_id = hashlib.sha256(log_pub).hexdigest()
     if str(checkpoint.get("log_key_id") or "") != log_key_id:
         raise TrustIntegrityError("checkpoint log_key_id mismatch", code="anchor_invalid")
+    if expect_log_key_id is not None and log_key_id != expect_log_key_id:
+        raise TrustIntegrityError(
+            "checkpoint key does not match expect_log_key_id",
+            code="unexpected_log_key_id",
+        )
     checkpoint_body = {
         "origin": checkpoint.get("origin"),
         "tree_size": checkpoint.get("tree_size"),
@@ -434,6 +440,7 @@ def verify_external_anchor(
         "anchor_kind": ANCHOR_KIND,
         "log_index": int(receipt.get("log_index")),
         "body_digest": body_digest,
+        "log_key_id": log_key_id,
     }
 
 

@@ -55,6 +55,23 @@ python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
 - Trust verify/export is local (`amof trust`). The Trust Model markdown is
   **not** a published security claim; see historical.
 
+### Verify a known exporter and checkpoint signer
+
+On a checkout that exposes both flags in `amof trust verify-export --help`,
+obtain each key ID independently from its trusted owner. The first identifies
+the publisher of the evidence. The second identifies the signer of the
+transparency log checkpoint. Both IDs are SHA-256 hex strings.
+
+```sh
+amof trust verify-export "$PACKAGE" --offline-only --json \
+  --expect-key-id "$PUBLISHER_ID" --expect-log-key-id "$LOG_ID"
+```
+
+A log pin requires an external anchor, even with
+`--allow-missing-external-anchor`. Check the external anchor result for
+`expect_log_key_id_enforced`. An unpinned verification only checks the
+included log key. Offline checks cannot establish freshness or current trust.
+
 ## OPERATE
 
 Current public runbooks only:

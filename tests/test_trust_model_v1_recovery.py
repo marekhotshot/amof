@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -48,7 +49,7 @@ class TrustModelV1RecoveryTests(unittest.TestCase):
                 allow_unsigned=False,
             )
         )
-        init_transparency_log()
+        self.log_key_id = init_transparency_log()["log_key_id"]
 
     def tearDown(self) -> None:
         self._env.stop()
@@ -97,6 +98,66 @@ class TrustModelV1RecoveryTests(unittest.TestCase):
             )
             self.assertTrue(ok["ok"])
             self.assertTrue(ok["modes"]["SIGNATURE_TRUST"].get("expect_key_id_enforced"))
+
+    def test_independent_checkpoint_pin_uses_verified_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _sample_signed_bundle(Path(tmp), self.home, run_id="run-log-pin")
+            exported = export_trust_package(
+                "run-log-pin", output_dir=Path(tmp) / "ex", data_root=self.home / "share"
+            )
+            root = Path(exported["export_dir"])
+            pins = {
+                "expect_key_id": self.key.key_id,
+                "expect_log_key_id": self.log_key_id,
+                "evaluate_trust_now_policy": False,
+            }
+            result = verify_export_package(root, **pins)
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["modes"]["SIGNATURE_TRUST"]["expect_key_id_enforced"])
+            anchor = result["modes"]["EXTERNAL_ANCHOR"]
+            self.assertEqual(anchor["log_key_id"], self.log_key_id)
+            self.assertTrue(anchor["expect_log_key_id_enforced"])
+
+            for expected, rc in ((self.log_key_id, 0), (generate_ed25519_keypair().key_id, 1)):
+                with self.subTest(cli_exit=rc):
+                    cli = subprocess.run(
+                        [
+                            sys.executable, "-m", "amof", "trust", "verify-export",
+                            str(root), "--offline-only", "--json",
+                            "--expect-key-id", self.key.key_id,
+                            "--expect-log-key-id", expected,
+                        ],
+                        env={**os.environ, "PYTHONPATH": str(SCRIPTS)},
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(cli.returncode, rc, msg=cli.stderr)
+                    reply = json.loads(cli.stdout)
+                    if rc == 0:
+                        self.assertTrue(reply["modes"]["EXTERNAL_ANCHOR"]["expect_log_key_id_enforced"])
+                    else:
+                        self.assertEqual(reply["code"], "unexpected_log_key_id")
+
+            stock = verify_export_package(root, evaluate_trust_now_policy=False)
+            self.assertTrue(stock["ok"])
+            self.assertFalse(stock["modes"]["EXTERNAL_ANCHOR"]["expect_log_key_id_enforced"])
+
+            for field, value, code in (
+                ("expect_key_id", generate_ed25519_keypair().key_id, "unexpected_key_id"),
+                ("expect_log_key_id", generate_ed25519_keypair().key_id, "unexpected_log_key_id"),
+                ("expect_log_key_id", "  ", "invalid_expected_log_key_id"),
+                ("expect_log_key_id", "G" * 64, "invalid_expected_log_key_id"),
+            ):
+                with self.subTest(field=field, code=code):
+                    with self.assertRaises(TrustIntegrityError) as ctx:
+                        verify_export_package(root, **{**pins, field: value})
+                    self.assertEqual(ctx.exception.code, code)
+
+            (root / "external_anchor.json").unlink()
+            for overrides in ({"allow_missing_external_anchor": True}, {"require_external_anchor": False}):
+                with self.subTest(overrides=overrides):
+                    with self.assertRaises(TrustIntegrityError) as ctx:
+                        verify_export_package(root, **pins, **overrides)
+                    self.assertEqual(ctx.exception.code, "missing_anchor")
 
     def test_metadata_cannot_relax_missing_external_anchor(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

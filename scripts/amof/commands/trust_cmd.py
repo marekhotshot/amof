@@ -143,6 +143,7 @@ def cmd_trust_verify_export(args: Any) -> int:
             path,
             evaluate_trust_now_policy=not bool(getattr(args, "offline_only", False)),
             expect_key_id=getattr(args, "expect_key_id", None),
+            expect_log_key_id=getattr(args, "expect_log_key_id", None),
             allow_missing_external_anchor=bool(
                 getattr(args, "allow_missing_external_anchor", False)
             ),

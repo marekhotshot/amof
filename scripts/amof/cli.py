@@ -741,6 +741,10 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     trust_verify_export.add_argument(
+        "--expect-log-key-id",
+        help="Require a checkpoint signed by this independently known log key ID.",
+    )
+    trust_verify_export.add_argument(
         "--allow-missing-external-anchor",
         action="store_true",
         help=(

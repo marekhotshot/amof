@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -133,18 +134,27 @@ def verify_export_package(
     require_external_anchor: bool | None = None,
     evaluate_trust_now_policy: bool = True,
     expect_key_id: str | None = None,
+    expect_log_key_id: str | None = None,
     allow_missing_external_anchor: bool = False,
 ) -> dict[str, Any]:
     """Fail-closed package self-consistency verify.
 
     Does not require producer private keys, DB, or git. Does not establish
     signer authorization unless expect_key_id is provided (verifier trust root).
+    A separate expect_log_key_id pins checkpoint authority within the snapshot.
     Producer absolute seal paths are not required (require_producer_seal=False).
 
     H-1: package members are acquired via hermetic scan + O_NOFOLLOW
     descriptor-stable reads into a private snapshot before any content verify,
     so symlink substitution after the hermetic preflight cannot be followed.
     """
+    if expect_log_key_id is not None:
+        expect_log_key_id = expect_log_key_id.strip().lower()
+        if re.fullmatch(r"[0-9a-f]{64}", expect_log_key_id) is None:
+            raise TrustIntegrityError(
+                "expect_log_key_id must be a SHA-256 hex identifier",
+                code="invalid_expected_log_key_id",
+            )
     source_root = Path(path).resolve()
     if not source_root.is_dir():
         raise TrustIntegrityError(
@@ -173,6 +183,7 @@ def verify_export_package(
             require_external_anchor=require_external_anchor,
             evaluate_trust_now_policy=evaluate_trust_now_policy,
             expect_key_id=expect_key_id,
+            expect_log_key_id=expect_log_key_id,
             allow_missing_external_anchor=allow_missing_external_anchor,
         )
 
@@ -186,6 +197,7 @@ def _verify_export_package_at(
     require_external_anchor: bool | None,
     evaluate_trust_now_policy: bool,
     expect_key_id: str | None,
+    expect_log_key_id: str | None,
     allow_missing_external_anchor: bool,
 ) -> dict[str, Any]:
     # Closed export set: required files present; forbid private key materials.
@@ -325,7 +337,7 @@ def _verify_export_package_at(
     else:
         require_anchor = bool(require_external_anchor)
     if not anchor_path.is_file():
-        if require_anchor:
+        if require_anchor or expect_log_key_id is not None:
             modes["EXTERNAL_ANCHOR"] = _status(False, reason="missing external_anchor.json")
             raise TrustIntegrityError(
                 "missing external_anchor.json",
@@ -336,7 +348,7 @@ def _verify_export_package_at(
         try:
             receipt = load_json_object(anchor_path, code="invalid_anchor")
             snapshot_digest = canonical_json_digest(snapshot)
-            verify_external_anchor(
+            checked_anchor = verify_external_anchor(
                 receipt,
                 run_id=run_id,
                 manifest_digest=sig_result["manifest_digest"],
@@ -344,8 +356,14 @@ def _verify_export_package_at(
                 signature_digest=sig_result["signature_digest"],
                 public_key_id=public_key_id,
                 trust_snapshot_digest=snapshot_digest,
+                expect_log_key_id=expect_log_key_id,
             )
-            modes["EXTERNAL_ANCHOR"] = _status(True, anchor_kind=receipt.get("anchor_kind"))
+            modes["EXTERNAL_ANCHOR"] = _status(
+                True,
+                anchor_kind=checked_anchor["anchor_kind"],
+                log_key_id=checked_anchor["log_key_id"],
+                expect_log_key_id_enforced=expect_log_key_id is not None,
+            )
         except TrustIntegrityError as exc:
             modes["EXTERNAL_ANCHOR"] = _status(False, reason=str(exc), code=exc.code)
             raise
