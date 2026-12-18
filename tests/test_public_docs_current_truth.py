@@ -59,6 +59,24 @@ class PublicDocsCurrentTruthTests(unittest.TestCase):
         self.assertIn("Governed execution for AI workers.", text)
         self.assertNotIn("docs/governed-cognition-runtime.md", text)
 
+    def test_first_run_separates_main_from_the_release(self) -> None:
+        source_demo = "python3 scripts/amof.py demo git --non-interactive"
+        release_demo = "amof demo migration --non-interactive"
+        for rel in ("README.md", "docs/INDEX.md", "docs/public/index.md", "docs/public/in-practice.md"):
+            with self.subTest(page=rel):
+                text = (REPO / rel).read_text(encoding="utf-8")
+                self.assertLess(text.index(source_demo), text.index(release_demo))
+                self.assertIn("git diff --check", text)
+                self.assertIn("historical", text.lower())
+
+    def test_current_install_links_use_the_published_tag(self) -> None:
+        for rel in ("README.md", "docs/runbooks/install.md", "docs/runbooks/happy-path-agent-workflow.md"):
+            with self.subTest(page=rel):
+                text = (REPO / rel).read_text(encoding="utf-8")
+                self.assertIn("amof.git@v4.0.0", text)
+                self.assertNotIn("wait until the `v4.0.0` tag", text)
+                self.assertNotIn("After `v4.0.0` is published", text)
+
 
 if __name__ == "__main__":
     unittest.main()

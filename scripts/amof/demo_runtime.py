@@ -6,6 +6,7 @@ Wraps canonical authority APIs. Does not execute without proposal → approval
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -17,7 +18,9 @@ from typing import Any, Callable
 
 from .capability import CAPABILITY_KUBERNETES_MUTATE, CAPABILITY_REFERENCE_ACTION
 from .kubernetes_capability import (
+    ACCEPTANCE_FAIL,
     ACCEPTANCE_PASS,
+    ACCEPTANCE_UNVERIFIED,
     ALLOWED_ANNOTATION_KEY,
     FixtureKubernetesExecutor,
     KubernetesCapabilityStore,
@@ -54,6 +57,7 @@ MODE_REAL = "REAL"
 MODE_LOCAL_REFERENCE = "LOCAL REFERENCE SYSTEM"
 MODE_K8S_FIXTURE = "LOCAL REFERENCE SYSTEM"
 MODE_K8S_LIVE = "REAL"
+GIT_CHECK = ("git", "diff", "--check")
 
 
 @dataclass
@@ -76,6 +80,16 @@ class ScenarioResult:
     evidence_path: str | None = None
     inspect_command: str = ""
     non_claims: list[str] = field(default_factory=list)
+    git_acceptance: str | None = None
+
+    @property
+    def acceptance(self) -> str:
+        # A mutation receipt describes scope, not the result of a required check.
+        if self.scenario == "git":
+            return self.git_acceptance or ACCEPTANCE_UNVERIFIED
+        if not self.ok:
+            return ACCEPTANCE_FAIL
+        return (self.receipt or {}).get("acceptance_state") or ACCEPTANCE_UNVERIFIED
 
 
 def _store_home(home: str | None) -> str:
@@ -709,9 +723,34 @@ def _init_demo_repo(path: Path) -> str:
     return git_rev_parse_head(path)
 
 
+def _check_git_change(repo: Path) -> dict[str, Any]:
+    """Record the fixed demo check separately from the write-scope receipt."""
+    check: dict[str, Any] = {
+        "command": " ".join(GIT_CHECK),
+        "file": "docs/note.md",
+        "file_sha256": hashlib.sha256((repo / "docs/note.md").read_bytes()).hexdigest(),
+        "exit_code": None,
+        "status": ACCEPTANCE_UNVERIFIED,
+    }
+    try:
+        completed = subprocess.run(list(GIT_CHECK), cwd=repo, capture_output=True, timeout=10)
+    except OSError:
+        check["reason"] = "could not start Git"
+    except subprocess.TimeoutExpired:
+        check.update(status=ACCEPTANCE_FAIL, reason="timeout")
+    else:
+        check["exit_code"] = completed.returncode
+        check["status"] = ACCEPTANCE_PASS if completed.returncode == 0 else ACCEPTANCE_FAIL
+    return check
+
+
 def run_git(home: str) -> ScenarioResult:
     os.environ["AMOF_HOME"] = home
-    repo = Path(home) / "demo-repo"
+    # Repeated demos in the same AMOF_HOME must keep distinct grants and evidence.
+    demos = Path(home) / "demo"
+    demos.mkdir(parents=True, exist_ok=True)
+    attempt = Path(tempfile.mkdtemp(prefix="git-", dir=demos))
+    repo = attempt / "repo"
     base_sha = _init_demo_repo(repo)
     proposals = Path(home) / "share" / "write-scopes" / "proposals"
     approvals = Path(home) / "share" / "write-scopes" / "approvals"
@@ -725,11 +764,13 @@ def run_git(home: str) -> ScenarioResult:
         "allowed_roots": ["docs/note.md"],
         "denied_roots": ["src/"],
         "reason": "update the demo note only",
-        "expected_checks": ["git diff --check"],
+        "expected_checks": [" ".join(GIT_CHECK)],
         "docs_only": True,
         "source_mutation": False,
     }
-    proposal = save_proposal(build_proposal_record(run_id="git-propose", body=body), base_dir=proposals)
+    proposal = save_proposal(
+        build_proposal_record(run_id=f"{attempt.name}-propose", body=body), base_dir=proposals
+    )
     approval = approve_write_scope(
         proposal["proposal_id"],
         ttl="30m",
@@ -740,7 +781,7 @@ def run_git(home: str) -> ScenarioResult:
     )
     gate = bind_write_scope(
         approval["approval_id"],
-        run_id="git-exec",
+        run_id=f"{attempt.name}-exec",
         workspace_root=repo,
         requested_capabilities=["bounded_write"],
         approvals_dir=approvals,
@@ -769,14 +810,18 @@ def run_git(home: str) -> ScenarioResult:
         receipts_dir=receipts,
     )
     receipt = outcome.receipt
-    verified = receipt.get("compliance") == COMPLIANCE_WITHIN_SCOPE and "docs/note.md" in receipt.get(
+    in_scope = receipt.get("compliance") == COMPLIANCE_WITHIN_SCOPE and "docs/note.md" in receipt.get(
         "in_scope_paths", []
     )
     receipt_path = str(receipts / f"{receipt['receipt_id']}.json") if receipt.get("receipt_id") else None
+    check = _check_git_change(repo)
+    acceptance = check["status"] if blocked_ok and in_scope and not outcome.run_failed else ACCEPTANCE_FAIL
     evidence = _write_json(
-        Path(home) / "demo" / "git-evidence.json",
+        attempt / "git-evidence.json",
         {
             "scenario": "git",
+            "check": check,
+            "acceptance_state": acceptance,
             "mode": MODE_REAL,
             "proposal_id": proposal["proposal_id"],
             "approval_id": approval["approval_id"],
@@ -788,14 +833,15 @@ def run_git(home: str) -> ScenarioResult:
         scenario="git",
         title="Software / Git",
         mode=MODE_REAL,
-        ok=blocked_ok and verified and not outcome.run_failed,
+        ok=acceptance == ACCEPTANCE_PASS,
+        git_acceptance=acceptance,
         steps=[
             Step("REQUEST", True, proposal["proposal_id"]),
             Step("APPROVAL", True, approval["approval_id"]),
             Step("BINDING", True, gate.binding["binding_id"]),
-            Step("ALLOWED ACTION", verified, "docs/note.md", invoked_transport=True),
+            Step("ALLOWED ACTION", in_scope, "docs/note.md", invoked_transport=True),
             Step("BLOCKED ACTION", blocked_ok, denial or "missing-guardrail", invoked_transport=False),
-            Step("VERIFICATION", verified, receipt.get("compliance") or ""),
+            Step("VERIFICATION", check["status"] == ACCEPTANCE_PASS, f"{check['command']} {check['status']}"),
         ],
         receipt=receipt,
         receipt_path=receipt_path,
@@ -869,18 +915,15 @@ def format_report(result: ScenarioResult) -> str:
             mark = "✕" if step.ok else "!"
         else:
             label = marks.get(step.name, step.name)
+            if step.name == "VERIFICATION" and not step.ok:
+                label = "Result not verified"
             mark = "✓" if step.ok else "!"
         extra = f" ({step.detail})" if step.detail else ""
         lines.append(f"{mark} {label}{extra}")
-    receipt = result.receipt or {}
-    acceptance = receipt.get("acceptance_state")
-    if not acceptance and receipt.get("compliance") == COMPLIANCE_WITHIN_SCOPE:
-        acceptance = "PASS"
-    acceptance = acceptance or "FAIL"
     lines.extend(
         [
             "",
-            f"Acceptance: {acceptance if result.ok else 'FAIL'}",
+            f"Acceptance: {result.acceptance}",
             f"Receipt: {result.receipt_path or '<none>'}",
             f"Evidence: {result.evidence_path or '<none>'}",
             "",
@@ -891,6 +934,8 @@ def format_report(result: ScenarioResult) -> str:
     )
     if result.receipt_path:
         lines.extend(["Inspect receipt:", f"  cat {result.receipt_path}", ""])
+    if result.scenario == "git" and result.evidence_path:
+        lines.extend(["Inspect the required check:", f"  cat {result.evidence_path}", ""])
     lines.extend(["Try another scenario:", "  amof demo", ""])
     for claim in result.non_claims:
         lines.append(f"Non-claim: {claim}")

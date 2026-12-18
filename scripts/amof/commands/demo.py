@@ -73,12 +73,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
                     "ok": result.ok,
                     "receipt_path": result.receipt_path,
                     "evidence_path": result.evidence_path,
-                    "acceptance": (result.receipt or {}).get("acceptance_state")
-                    or (
-                        "PASS"
-                        if (result.receipt or {}).get("compliance") == "within_scope"
-                        else (result.receipt or {}).get("compliance")
-                    ),
+                    "acceptance": result.acceptance,
                     "steps": [
                         {
                             "name": step.name,

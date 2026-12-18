@@ -27,22 +27,77 @@ enforcement, execution, verification, and receipts. Current public capability
 kinds are `git.write` (Write-Scope), `kubernetes.read` / `kubernetes.mutate`,
 and `reference.action` (local reference fixtures used by `amof demo`).
 
-This source line is **AMOF 4.0.0**. The CLI bundles its public proof records
-for installed and standalone use. Inspect the release notes for scope and use a
-published tag for a reproducible install. Trust verify/export is local.
-Acceptance is honest: `completed` with required checks not run is
-`UNVERIFIED`, never `PASS`.
+[AMOF 4.0.0](https://github.com/marekhotshot/amof/releases/tag/v4.0.0)
+is the published release. The current `main` branch adds a correction to the
+Git demo. Both versions bundle historical public proof records.
 
 Public docs: [docs.amof.dev](https://docs.amof.dev) (curated). Repository map:
 [`docs/INDEX.md`](docs/INDEX.md).
 
-Lifecycle:
+## Try Runtime Authority in <15 minutes
+
+### From main · a real change in a disposable Git repository
+
+With Git and Python 3.11 or newer, run the demo without a provider key or cluster.
+
+```bash
+git clone --branch main https://github.com/marekhotshot/amof.git
+cd amof
+python3 scripts/amof.py demo git --non-interactive
+```
+
+AMOF updates `docs/note.md` in a separate repository and blocks the write to
+`src/app.py`. Open the two files named in the output.
+
+- **Receipt** records which paths changed and whether the grant covered them.
+- **Evidence** records the result of `git diff --check`, its exit code and the
+  updated file's SHA-256. A successful check gives `PASS`, a failed check
+  gives `FAIL`, and a check that could not start gives `UNVERIFIED`.
+
+[Inspect the change and its evidence](docs/public/in-practice.md).
+
+### Installed v4.0.0 · a local migration simulation
+
+```bash
+amof demo migration --non-interactive
+```
+
+The simulation allows one operation and refuses three requests that change
+the object, conditions or action. The Git demo in the published tag can print
+`PASS` from scope compliance alone. Use the source command above to exercise
+the Git check.
+
+### Where the examples run
+
+| Scenario | Mode |
+|---|---|
+| Migration, Security / IAM, Insurance, Banking, Healthcare | LOCAL REFERENCE SYSTEM |
+| Kubernetes | LOCAL REFERENCE SYSTEM (fixture) or REAL (opt-in disposable cluster) |
+| Software / Git | REAL (disposable local repository) |
+
+The reference scenarios simulate operations using local data.
+
+### Inspect historical proofs
+
+Each demo creates fresh records. These commands read bundled evidence for a
+specific past promotion. They do not inspect or repeat your demo.
+
+```bash
+python3 scripts/amof.py proof list
+python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
+```
+
+Proofs live in `docs/proofs/` and project governed `promote-main` identity.
+`GitOps-SHA` is optional environment-commit identity and is `none` for these
+code-only promotions.
+
+## Use an agent proposal
 
 ```text
 import-result → inspect → approve → bind → enforce → audit
 ```
 
-Minimal CLI path:
+For an existing agent result, substitute your own paths and IDs.
 
 ```bash
 amof scope import-result <agent-run-result.json> --run-id <run-id>
@@ -56,55 +111,7 @@ amof scope revoke <approval-id> --reason "..." --revoked-by <operator>
 amof scope recover <binding-id> --decision restore|accept-partial|mark-failed
 ```
 
-## Try Runtime Authority in <15 minutes
-
-From a clean clone, no provider key and no cluster required:
-
-```bash
-git clone https://github.com/marekhotshot/amof.git
-cd amof
-python3 scripts/amof.py demo
-```
-
-Or, after `amof` is on your PATH:
-
-```bash
-amof demo
-```
-
-The recommended first scenario is **Migration** (a local reference system).
-One command runs proposal → approval → binding → allowed action → blocked
-action → verification → receipt. You do not copy IDs between commands.
-
-Non-interactive:
-
-```bash
-python3 scripts/amof.py demo migration --non-interactive
-```
-
-Truth labels:
-
-| Scenario | Mode |
-|---|---|
-| Migration, Security / IAM, Insurance, Banking, Healthcare | LOCAL REFERENCE SYSTEM |
-| Kubernetes | LOCAL REFERENCE SYSTEM (fixture) or REAL (opt-in disposable cluster) |
-| Software / Git | REAL (disposable local repository) |
-
-These reference scenarios prove execution authority. They are not bank,
-hospital, insurer, IAM, or migration products.
-
-Bind a promoted SHA to public-safe verification (no app-data):
-
-```bash
-python3 scripts/amof.py proof list
-python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
-```
-
-Proofs live in `docs/proofs/` and project governed `promote-main` identity.
-`GitOps-SHA` is optional environment-commit identity and is `none` for these
-code-only promotions.
-
-Learning walkthrough (fixture, not evidence):
+### Learning walkthrough with example data
 
 import/list/approve/audit run without any model; the `amof agent --plan-execute` step needs a configured provider (`amof setup provider …` or `ANTHROPIC_API_KEY`). With a missing provider the run stops before planning and no Binding is created.
 
@@ -128,7 +135,7 @@ AMOF is a governed Runtime Authority CLI:
 - `amof check` and `amof doctor` verify the workstation and app-data layout.
 - `amof init --adopt .` binds an existing Git repo into AMOF app-data.
 - `amof setup provider ...` stores provider references, not raw secrets.
-- `amof demo` runs one Runtime Authority scenario to a verified receipt.
+- `amof demo` runs a scenario and writes a new receipt.
 - `amof proof list|show` binds a promoted SHA to public-safe verification.
 - `amof scope list|show|approve|revoke|audit|recover` completes Write-Scope
   Authority for bounded repository mutation. `amof scope propose|execute`
@@ -301,7 +308,7 @@ This public `main` intentionally keeps a narrow, installable surface:
 
 ## Released Public CLI Surface
 
-What works in v3.5.0:
+Commands available in v4.0.0 include the following.
 
 - `./scripts/install-amof.sh`
 - `./scripts/build-standalone-amof.sh`
@@ -415,8 +422,7 @@ an explicit checkout-local virtualenv.
 
 ### Optional pipx path
 
-After `v4.0.0` is published, use this for an isolated user install. Until then,
-use the latest published tag or the checkout path above.
+Install the published `v4.0.0` tag in an isolated environment.
 
 ```bash
 pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
@@ -445,7 +451,7 @@ amof update --check
 amof update
 ```
 
-After `v4.0.0` is published, target it explicitly with:
+To target the published release explicitly, run the following command.
 
 ```bash
 amof update --version v4.0.0
@@ -717,10 +723,9 @@ Current public docs path: [`docs/INDEX.md`](docs/INDEX.md).
 
 - This tree contains AMOF `4.0.0`. See [the 4.0.0 release notes](docs/releases/amof-4.0.0.md)
   and check the installed version with `amof --version`.
-- The source version does not mean the release is already published. Use
-  `v4.0.0` for Git-tag installation only after that tag is published on GitHub.
-  The release tag points to the verified commit on `main` after governed
-  promotion, not the pre-promotion candidate.
+- Use the published `v4.0.0` tag for a reproducible installation. The
+  version string alone cannot distinguish the tag from later changes on
+  `main`. Use `git rev-parse HEAD` to identify a source checkout.
 - See [the changelog](CHANGELOG.md) for version-by-version changes.
 - Previous public notes remain under `docs/releases/`.
 - `v3.2.0` remains as an earlier public release in this line.
@@ -763,7 +768,7 @@ Current public docs path: [`docs/INDEX.md`](docs/INDEX.md).
   - standalone smoke current-version hygiene for released artifacts
 - Studio remains positioned as: Experimental Studio Session ledger for
   correlating governed runs, checkpoints, and evidence.
-- Current `v3.5.0` limitations:
+- Limitations recorded for `v3.5.0`:
   - detached checkouts still require adoption knowledge
   - raw Studio `runs.json` remains attachment-time ledger truth
   - browser UX for Studio correlation remains private/operator-side

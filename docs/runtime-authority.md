@@ -30,7 +30,7 @@ Authority
 
 | Kind | Doc | First command |
 |---|---|---|
-| `git.write` | [write-scope-authority.md](write-scope-authority.md) | `amof demo git --non-interactive` |
+| `git.write` | [write-scope-authority.md](write-scope-authority.md) | `python3 scripts/amof.py demo git --non-interactive` on `main` |
 | `kubernetes.*` | [capability-authority.md](capability-authority.md) | `amof demo kubernetes --non-interactive` |
 | `reference.action` | [capability-authority.md](capability-authority.md) | `amof demo migration --non-interactive` |
 
@@ -40,14 +40,17 @@ primitive.
 
 ## Try it
 
+Use the current source checkout for Git. No provider key or cluster is needed.
+
 ```bash
-python3 scripts/amof.py demo
-python3 scripts/amof.py demo migration --non-interactive
+python3 scripts/amof.py demo git --non-interactive
 ```
 
-No provider key. No cluster. IDs are carried internally.
+The Git demo in the published `v4.0.0` tag can print `PASS` without running the check. On that tag try `amof demo migration --non-interactive` instead.
 
 ## Verify
+
+Inspect the fresh receipt and evidence at the paths printed by the demo. The commands below read historical promotion records.
 
 ```bash
 python3 scripts/amof.py proof list

@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
+from argparse import Namespace
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 from amof.capability import CAPABILITY_REFERENCE_ACTION
 from amof.commands.demo import cmd_demo
-from amof.demo_runtime import MENU_ORDER, run_scenario, validate_demo_receipt
+from amof.demo_runtime import MENU_ORDER, format_report, run_scenario, validate_demo_receipt
 from amof.reference_capability import (
     ACCEPTANCE_PASS,
     RecordingReferenceTransport,
@@ -131,6 +134,74 @@ class DemoScenarioTests(unittest.TestCase):
                 if name == "kubernetes":
                     self.assertEqual(result.mode, "LOCAL REFERENCE SYSTEM")
                     self.assertEqual((result.receipt or {}).get("kind"), "kubernetes_capability_receipt")
+
+    def test_git_check_matches_cli_and_evidence(self) -> None:
+        real_run = subprocess.run
+        command = ["git", "diff", "--check"]
+        cases = (("clean", "PASS"), ("whitespace", "FAIL"), ("missing", "UNVERIFIED"), ("timeout", "FAIL"))
+        for case, state in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as home:
+                checks = []
+
+                def run(argv, **kwargs):
+                    if list(argv) == command:
+                        repo = Path(kwargs["cwd"])
+                        checks.append(repo)
+                        if case == "missing":
+                            raise FileNotFoundError("Git unavailable")
+                        if case == "timeout":
+                            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+                    return real_run(argv, **kwargs)
+
+                write = Path.write_text
+
+                def write_text(path, data, *args, **kwargs):
+                    if case == "whitespace" and path.name == "note.md" and data.startswith("updated"):
+                        data = data.rstrip() + "  \n"
+                    return write(path, data, *args, **kwargs)
+
+                with patch.dict(os.environ, {"AMOF_HOME": home}), patch.object(
+                    Path, "write_text", write_text
+                ), patch("amof.demo_runtime.subprocess.run", side_effect=run):
+                    result = run_scenario("git", home=home)
+                self.assertEqual(len(checks), 1)
+                self.assertIn("Acceptance: " + state, format_report(result))
+                with patch("amof.commands.demo.run_scenario", return_value=result), patch.dict(
+                    os.environ, {"AMOF_HOME": home}
+                ), redirect_stdout(io.StringIO()) as buffer:
+                    code = cmd_demo(Namespace(scenario="git", non_interactive=True, json=True))
+                payload = json.loads(buffer.getvalue())
+                self.assertEqual(code, 0 if state == "PASS" else 1)
+                self.assertEqual(payload["ok"], state == "PASS")
+                self.assertEqual(payload["acceptance"], state)
+                evidence = json.loads(Path(payload["evidence_path"]).read_text())
+                receipt = json.loads(Path(payload["receipt_path"]).read_text())
+                self.assertEqual(evidence["receipt"], receipt)
+                self.assertNotIn("acceptance_state", receipt)
+                self.assertEqual(receipt["compliance"], "within_scope")
+                self.assertEqual(evidence["acceptance_state"], state)
+                check = evidence["check"]
+                self.assertEqual(check["command"], "git diff --check")
+                self.assertEqual(check["status"], state)
+                self.assertEqual(check["file"], "docs/note.md")
+                digest = hashlib.sha256((checks[0] / check["file"]).read_bytes()).hexdigest()
+                self.assertEqual(check["file_sha256"], digest)
+                self.assertEqual((checks[0] / "src/app.py").read_text(), "print('hi')\n")
+                if case in {"missing", "timeout"}:
+                    self.assertIsNone(check["exit_code"])
+                    self.assertTrue(check["reason"])
+                else:
+                    self.assertEqual(check["exit_code"] == 0, state == "PASS")
+
+    def test_git_repeat_keeps_the_original_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, {"AMOF_HOME": home}):
+            first = run_scenario("git", home=home)
+            original = Path(first.evidence_path).read_bytes()
+            second = run_scenario("git", home=home)
+            self.assertTrue(first.ok and second.ok)
+            self.assertNotEqual(first.evidence_path, second.evidence_path)
+            self.assertNotEqual(first.receipt_path, second.receipt_path)
+            self.assertEqual(Path(first.evidence_path).read_bytes(), original)
 
     def test_cli_non_interactive_migration(self) -> None:
         home = _home()

@@ -1,6 +1,6 @@
 # Public documentation
 
-AMOF Runtime Authority — current public product docs for **v3.5.0**.
+AMOF Runtime Authority · **v4.0.0** and subsequent changes on `main`.
 
 Status: current  
 Canonical product truth: public `origin/main`, CLI, contracts, tests, and
@@ -23,22 +23,26 @@ under [historical/](historical/INDEX.md).
 
 ## TRY IT
 
+Try a bounded edit in a disposable Git repository from the current source.
+
 ```bash
-git clone https://github.com/marekhotshot/amof.git
+git clone --branch main https://github.com/marekhotshot/amof.git
 cd amof
-python3 scripts/amof.py demo
+python3 scripts/amof.py demo git --non-interactive
 ```
 
-- Recommended: `python3 scripts/amof.py demo migration --non-interactive`
-- Kubernetes fixture: `python3 scripts/amof.py demo kubernetes --non-interactive`
-- Real Git: `python3 scripts/amof.py demo git --non-interactive`
-- Install paths: [runbooks/install.md](runbooks/install.md)
-- Adopt-and-plan (provider optional): [runbooks/happy-path-agent-workflow.md](runbooks/happy-path-agent-workflow.md)
+The published `v4.0.0` Git demo can report `PASS` without executing
+`git diff --check`. For that release use the local migration simulation
+with `amof demo migration --non-interactive`.
 
-These scenarios prove execution authority. They are not bank, hospital,
-insurer, IAM, or migration products.
+- [Inspect the demo receipt and check result](public/in-practice.md)
+- [Install the CLI](runbooks/install.md)
+- [Adopt a repository and prepare an agent plan](runbooks/happy-path-agent-workflow.md)
 
 ## VERIFY
+
+Read the fresh receipt and evidence at the paths printed by the demo.
+The commands below show historical promotion records.
 
 ```bash
 python3 scripts/amof.py proof list

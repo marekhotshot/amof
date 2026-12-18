@@ -2,12 +2,14 @@
 
 Applies to the AMOF 4.0 source line.
 
-The shortest public proof does not need adoption or a provider:
+Try a change in a disposable repository before adopting your own. This uses
+the current source and requires no provider key.
 
 ```bash
-git clone https://github.com/marekhotshot/amof.git
+git clone --branch main https://github.com/marekhotshot/amof.git
 cd amof
-python3 scripts/amof.py demo migration --non-interactive
+python3 scripts/amof.py demo git --non-interactive
+cd ..
 ```
 
 This runbook is the next step: try AMOF on an existing Git repository without
@@ -31,8 +33,9 @@ keys into terminal transcripts, bug reports, or public docs.
 
 ## Install AMOF
 
-For a pipx install, wait until the `v4.0.0` tag is published. Until then,
-use a verified source checkout and its virtualenv.
+Use the published `v4.0.0` tag for an isolated install. For this release,
+try `amof demo migration --non-interactive`. Its Git demo can print `PASS`
+without running the declared check. The source command above runs the check.
 
 ```bash
 pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"

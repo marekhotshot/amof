@@ -5,19 +5,26 @@ mirror of the whole `docs/` tree. Git remains source of truth.
 
 Current release: **v4.0.0**.
 
-## Start
+## Start with a Git change on main
+
+Use Git and Python 3.11 or newer. No provider key or cluster is required.
+
+```bash
+git clone --branch main https://github.com/marekhotshot/amof.git
+cd amof
+python3 scripts/amof.py demo git --non-interactive
+```
+
+AMOF creates a disposable repository, updates `docs/note.md`, blocks a write to `src/app.py` and runs `git diff --check`. The output gives you paths to a fresh scope receipt and the evidence for that check. [Inspect both files](in-practice.md).
+
+## Already installed v4.0.0?
+
+Use `amof demo migration --non-interactive` for a local simulation. The published Git demo can report `PASS` from scope compliance alone. The source example above includes the correction.
 
 1. [Install](install.md)
 2. [Try it in practice](in-practice.md)
 3. [Understand Runtime Authority](runtime-authority.md)
-4. [Verify a public proof](evidence.md)
-
-```bash
-git clone https://github.com/marekhotshot/amof.git
-cd amof
-python3 scripts/amof.py demo migration --non-interactive
-python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
-```
+4. [Read historical promotion proofs](evidence.md)
 
 ## Contents
 
@@ -33,7 +40,7 @@ python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
 
 Engineering process, ADRs, historical roadmaps, Remote IAL narratives, and
 the unpublished Trust Model draft are **not** on this site. The full
-repository map is [`docs/INDEX.md`](https://github.com/marekhotshot/amof/blob/v4.0.0/docs/INDEX.md).
+repository map is [`docs/INDEX.md`](https://github.com/marekhotshot/amof/blob/main/docs/INDEX.md).
 
 ## Non-claims
 

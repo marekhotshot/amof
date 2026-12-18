@@ -12,7 +12,7 @@ This runbook explains the three supported public install paths:
 
 AMOF installs a local CLI that can:
 
-- run `amof demo` to a verified receipt (no provider key, no cluster)
+- run `amof demo` and inspect a new receipt without a provider key or cluster
 - bind a promoted SHA with `amof proof show`
 - check workstation prerequisites
 - store app-data under user-local paths
@@ -22,17 +22,15 @@ AMOF installs a local CLI that can:
 - expose Runtime Authority surfaces for write-scope, Kubernetes capability,
   receipts, bounded loops, and execution evidence
 
-First proof from a source checkout, before any install path:
+Try the current Git demo from source before installing AMOF.
 
 ```bash
-git clone https://github.com/marekhotshot/amof.git
+git clone --branch main https://github.com/marekhotshot/amof.git
 cd amof
-python3 scripts/amof.py demo migration --non-interactive
-python3 scripts/amof.py proof show AMOF-15MIN-RUNTIME-AUTHORITY-DEMO-001
+python3 scripts/amof.py demo git --non-interactive
 ```
 
-AMOF is evidence-first. It does not auto-commit or push on its own, and it does
-not store raw provider secrets in profile setup.
+The demo initializes a separate local repository. Inspect the printed receipt for scope compliance and the evidence file for `git diff --check`. The `proof show` command reads historical promotion evidence.
 
 ## Primary Standalone Artifact Path
 
@@ -84,11 +82,12 @@ end-user installs do not pull in pytest.
 
 ## Optional Pipx Path
 
-Install the tagged release in an isolated environment with pipx.
+Install the tagged release in an isolated environment with pipx and try the migration simulation. The Git demo in this tag can print `PASS` without running the declared check. Use the current source for the Git example.
 
 ```bash
 pipx install "git+https://github.com/marekhotshot/amof.git@v4.0.0"
 amof --version
+amof demo migration --non-interactive
 ```
 
 Check that the version matches the release.
@@ -144,14 +143,14 @@ Read-only planning:
 amof agent --plan "Inspect this repo" --no-follow-up
 ```
 
-Bounded execution:
+For a governed edit, obtain a valid write-scope approval for the intended repository and file first. Set `APPROVAL_ID` to that approval ID.
 
 ```bash
-amof agent --plan-execute "Make a bounded change. Do not commit." --no-follow-up
+amof agent --plan-execute "Update the approved file. Do not commit." \
+  --write-scope-approval "${APPROVAL_ID:?Set the approved write-scope ID}" --approve-capabilities bounded_write --no-follow-up
 ```
 
-Execution must still be reviewed as a Git diff. AMOF does not mutate, commit,
-or push unless you explicitly ask it to do so.
+Review the Git diff, the scope receipt and the results of the required checks before accepting the change.
 
 ## Bedrock Precision
 
