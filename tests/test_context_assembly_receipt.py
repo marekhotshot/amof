@@ -127,8 +127,15 @@ class ContextAssemblyReceiptUnitTests(unittest.TestCase):
         self.assertEqual(mission["source_kind"], "handoff")
         self.assertEqual(mission["source_ref"], "handoff:18d0791e15264cb6-0478330a1def")
         self.assertIsNone(mission["tokens"])
-        self.assertEqual(payload["tools"]["count"], 4)
-        self.assertGreater(payload["tools"]["bytes"], 0)
+        tools = amof_native._TOOL_SPECS
+        self.assertCountEqual(
+            [spec["function"]["name"] for spec in tools],
+            ["read_file", "write_file", "replace_text", "list_dir", "glob"],
+        )
+        schema = receipt.canonical_json(tools)
+        self.assertEqual(payload["tools"]["count"], len(tools))
+        self.assertEqual(payload["tools"]["bytes"], len(schema.encode("utf-8")))
+        self.assertEqual(payload["tools"]["schema_sha256"], receipt.sha256_utf8(schema))
         self.assertEqual(payload["assembled"]["prompt_tokens_reported"], 1966)
         self.assertGreater(payload["assembled"]["bytes"], 0)
         dumped = json.dumps(payload)
