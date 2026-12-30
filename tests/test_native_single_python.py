@@ -113,6 +113,23 @@ class SinglePythonTests(unittest.TestCase):
         self.assertIn("Do not write reports", messages[-1]["content"])
         self.assertEqual(native._TOOL_SPECS, before)
 
+    def test_repair_keeps_prior_diff_and_records_edit_to_the_same_path(self):
+        self.source.write_text("value = 'two'\n", encoding="utf-8")
+        seed = {"main.py": sha256(self.source.read_bytes()).hexdigest()}
+        with patch.dict(os.environ, {"AMOF_NATIVE_REPAIR_SEED_JSON": json.dumps(seed)}):
+            result = self.execute([edit("two", "three"), DONE])
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["changed_paths"], ["main.py"])
+        self.assertEqual(self.source.read_text(), "value = 'three'\n")
+
+    def test_repair_blocks_stale_seed_before_worker(self):
+        self.source.write_text("value = 'two'\n", encoding="utf-8")
+        with patch.dict(os.environ, {"AMOF_NATIVE_REPAIR_SEED_JSON": json.dumps({"main.py": "a" * 64})}):
+            result = self.execute([])
+        self.assertEqual(result["stop_reason"], "repair_seed_rejected")
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.source.read_text(), "value = 'two'\n")
+
     def test_second_same_file_edit_can_use_the_updated_hash(self):
         result = self.execute([edit(), edit("two", "three"), DONE])
         self.assertEqual(result["status"], "completed")
