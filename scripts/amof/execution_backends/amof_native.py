@@ -2153,6 +2153,26 @@ def _blocked_result(
     )
 
 
+def _repair_seed(workspace: Path, changed: list[str], selection: Any) -> dict[str, str]:
+    raw = os.environ.get("AMOF_NATIVE_REPAIR_SEED_JSON")
+    if raw is None:
+        return {}
+    if (os.environ.get("AMOF_NATIVE_GOVERNED_WRITE") != "1" or not os.environ.get("AMOF_NATIVE_WRITE_SOCKET")
+            or not os.environ.get("AMOF_NATIVE_WRITE_TOKEN")):
+        raise ValueError("Repair seed requires the parent write boundary")
+    paths = json.loads(raw)
+    if (not isinstance(paths, dict) or not paths or set(paths) != set(changed)
+            or not set(paths).issubset(selection.writable_roots_relative)):
+        raise ValueError("Repair seed changed paths do not match the authorized source")
+    for path, digest in paths.items():
+        target = workspace / path
+        if (not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+                or target.resolve(strict=True) != target or not target.is_file()
+                or target.stat().st_size > 1_048_576 or hashlib.sha256(target.read_bytes()).hexdigest() != digest):
+            raise ValueError("Repair seed bytes changed before execution")
+    return paths
+
+
 def run(
     *,
     manifest: dict[str, Any],
@@ -2255,6 +2275,17 @@ def run(
         )
 
     preexisting_changed_paths = _changed_paths(workspace)
+    try:
+        seed = _repair_seed(workspace, preexisting_changed_paths, selection)
+    except (OSError, ValueError):
+        return _blocked_result(
+            run_id=run_id, stop_reason="repair_seed_rejected",
+            final_text="The previous verified candidate did not match the authorized starting files.",
+            studio_session_id=studio_session_id, event_log_path=event_log_path,
+            runtime_log_path=runtime_log_path, result_path=result_path, selection=selection,
+            health=health, requested_model=requested_model, effective_provider=effective_provider,
+            started_at=started_at, reason="repair_seed_rejected",
+        )
     if not selection.writable_roots_relative and preexisting_changed_paths:
         return _blocked_result(
             run_id=run_id,
@@ -2404,10 +2435,21 @@ def run(
             else None
         )
 
-        changed = _changed_paths_delta(
-            preexisting_changed_paths, _changed_paths(workspace)
-        )
+        current_paths = _changed_paths(workspace)
+        changed = sorted(current_paths) if seed else _changed_paths_delta(preexisting_changed_paths, current_paths)
         outside = _changed_paths_outside_grants(changed, selection, workspace)
+        if seed and status == "completed":
+            try:
+                unchanged = set(current_paths) == set(seed) and all(
+                    hashlib.sha256((workspace / path).read_bytes()).hexdigest() == digest
+                    for path, digest in seed.items()
+                )
+            except OSError:
+                unchanged = True
+            if unchanged or not tools.write_receipts:
+                status, stop_reason, exit_code = "failed", "repair_no_progress", 1
+                _append_event(event_log_path, stop_reason)
+                break
         if tools.single_python_source and status == "completed" and not changed:
             status, stop_reason, exit_code = "failed", "exact_python_no_diff", 1
             _append_event(event_log_path, stop_reason)
