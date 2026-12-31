@@ -2704,6 +2704,10 @@ def parse_args() -> argparse.Namespace:
         "--require-promotion-readiness-result",
         help="Optional auditable promotion-readiness-result.json evidence path that must validate before promotion proceeds",
     )
+    promote_main_parser.add_argument(
+        "--require-combined-tree-result",
+        help="Require a passing check bound to the exact candidate, expected main, and combined Git tree",
+    )
     promote_main_mode = promote_main_parser.add_mutually_exclusive_group(required=True)
     promote_main_mode.add_argument(
         "--dry-run",

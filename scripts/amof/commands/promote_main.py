@@ -59,6 +59,7 @@ class PromoteMainInput:
     dry_run: bool
     require_run_summary: str | None = None
     require_promotion_readiness_result: str | None = None
+    require_combined_tree_result: str | None = None
 
 
 @dataclass(frozen=True)
@@ -135,6 +136,7 @@ class PromotionTarget:
     repo_path: Path
     expected_remote: str | None = None
     policy_path: Path | None = None
+    require_combined_tree_result: bool = False
 
 
 class PromotionLockError(RuntimeError):
@@ -405,8 +407,12 @@ def _load_private_promotion_target(workspace_root: Path) -> PromotionTarget:
     if target_branch != "main":
         raise RuntimeError("private promotion target branch must be exactly 'main'")
 
+    require_combined = entry.get("require_combined_tree_result", False)
+    if type(require_combined) is not bool:
+        raise RuntimeError("private promotion policy require_combined_tree_result must be a boolean")
     return PromotionTarget(
         repo_name="amof-private",
+        require_combined_tree_result=require_combined,
         repo_path=resolved_repo_path,
         expected_remote=expected_remote,
         policy_path=policy_path,
@@ -1231,6 +1237,35 @@ def _git_with_credentials(
     return _git(repo_path, *git_args, env=env)
 
 
+def _check_combined_tree_result(
+    path: str, *, root: Path, source: str, main: str, tree: str,
+) -> None:
+    evidence_path = Path(path).expanduser()
+    if not evidence_path.is_absolute():
+        evidence_path = root / evidence_path
+    try:
+        if not evidence_path.is_file():
+            raise ValueError("not a file")
+        with evidence_path.open("rb") as stream:
+            raw = stream.read(16385)
+        if len(raw) > 16384:
+            raise ValueError("result is too large")
+        result = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("combined-tree result is unreadable or malformed") from exc
+    if not isinstance(result, dict) or result.get("schema") != "amof.combined-tree-result/v1":
+        raise RuntimeError("unsupported combined-tree result schema")
+    if (result.get("source_sha"), result.get("expected_main_sha"), result.get("tree_sha")) != (
+        source, main, tree,
+    ):
+        raise RuntimeError("combined-tree result does not match the candidate, main, and synthetic tree")
+    if result.get("verdict") != "PASS":
+        raise RuntimeError("required checks on the combined tree did not pass")
+    check = result.get("check")
+    if not isinstance(check, str) or not check.strip() or len(check) > 1024:
+        raise RuntimeError("combined-tree result must name the required check")
+
+
 def _materialize_synthetic_tree(
     repo_path: Path,
     *,
@@ -1868,6 +1903,18 @@ def plan_promote_main_dry_run(
                 )
                 if materialize_error:
                     rejection_reason = f"failed to materialize synthetic result tree: {materialize_error}"
+                elif bundle.require_combined_tree_result or target.require_combined_tree_result:
+                    try:
+                        if not bundle.require_combined_tree_result:
+                            raise RuntimeError("target policy requires --require-combined-tree-result")
+                        _check_combined_tree_result(
+                            bundle.require_combined_tree_result, root=workspace_root,
+                            source=source_sha, main=expected_main_sha, tree=synthetic_tree_sha or "",
+                        )
+                        validation_checks["combined_tree_verified"] = True
+                    except RuntimeError as exc:
+                        validation_checks["combined_tree_verified"] = False
+                        rejection_reason = str(exc)
 
             status = "ready" if rejection_reason is None else "rejected"
             plan = PromoteMainPlan(
@@ -2198,6 +2245,23 @@ def execute_promote_main_push(
                 _rewrite_audit_record(workspace_root, finalized)
                 return finalized
 
+            try:
+                current_target = _resolve_promote_main_target(manifest, workspace_root, bundle.repo)
+                if bundle.require_combined_tree_result or current_target.require_combined_tree_result:
+                    if not bundle.require_combined_tree_result:
+                        raise RuntimeError("target policy requires --require-combined-tree-result")
+                    _check_combined_tree_result(
+                        bundle.require_combined_tree_result, root=workspace_root,
+                        source=plan.source_sha, main=plan.expected_main_sha, tree=synthetic_tree_sha or "",
+                    )
+            except RuntimeError as exc:
+                finalized = replace(
+                    plan, ok=False, status="rejected", failure_stage="combined_tree_validation",
+                    failure_reason=str(exc), rejection_reason=str(exc),
+                )
+                _rewrite_audit_record(workspace_root, finalized)
+                return finalized
+
             push_ok, push_output = _push_synthetic_commit(
                 repo_path,
                 workspace_root=workspace_root,
@@ -2440,6 +2504,7 @@ def cmd_promote_main(manifest: dict[str, Any], args: Any, ecosystem: str | None 
         dry_run=dry_run,
         require_run_summary=require_run_summary,
         require_promotion_readiness_result=require_promotion_readiness_result,
+        require_combined_tree_result=str(getattr(args, "require_combined_tree_result", "") or "").strip() or None,
     )
     try:
         plan = (
