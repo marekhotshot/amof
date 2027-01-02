@@ -29,4 +29,4 @@ spec:
           readinessProbe:
             tcpSocket:
               port: 8080
-            timeoutSeconds: 1
+            timeoutSeconds: 3
